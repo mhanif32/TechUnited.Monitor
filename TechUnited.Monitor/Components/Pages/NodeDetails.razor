@@ -1,0 +1,145 @@
+﻿@page "/node-details/{hostname}"
+@using Microsoft.EntityFrameworkCore
+@using TechUnited.Monitor.Data
+@using TechUnited.Monitor.Models
+@using System.Threading
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@rendermode InteractiveServer
+
+<style>
+    .fw-black {
+        font-weight: 800;
+    }
+
+    .history-card {
+        border-radius: 15px;
+        overflow: hidden;
+    }
+
+    .stats-card {
+        border-left: 5px solid #0d6efd;
+    }
+</style>
+
+<div class="container-fluid py-4">
+    @if (device is null)
+    {
+        <div class="d-flex align-items-center mb-4">
+            <a href="/dashboard" class="btn btn-outline-primary me-3"><i class="bi bi-arrow-left"></i></a>
+            <h1 class="fw-black text-muted mb-0">NODE NOT FOUND</h1>
+        </div>
+        <div class="alert alert-warning shadow-sm">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            The device <strong>@Hostname</strong> has not reported any telemetry to the database yet.
+        </div>
+    }
+    else
+    {
+        <div class="d-flex align-items-center mb-4">
+            <a href="/dashboard" class="btn btn-outline-primary me-3 shadow-sm">
+                <i class="bi bi-arrow-left"></i>
+            </a>
+            <h1 class="fw-black text-primary mb-0 text-uppercase">NODE: @device.Hostname</h1>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="card shadow-sm border-0 stats-card mb-4">
+                    <div class="card-body">
+                        <h6 class="text-muted text-uppercase fw-bold mb-3">Live Telemetry</h6>
+                        <div class="mb-3">
+                            <label class="text-muted small d-block">IP ADDRESS</label>
+                            <span class="fw-bold">@(device.LastKnownIP ?? "0.0.0.0")</span>
+                        </div>
+                        <div class="mb-3">
+                            <label class="text-muted small d-block">OPERATING SYSTEM</label>
+                            <span class="fw-bold">@(device.OS ?? "Unknown OS")</span>
+                        </div>
+                        <div class="mb-3">
+                            <label class="text-muted small d-block">LAST CHECK-IN</label>
+                            <span class="fw-bold">@device.LastSeen.ToLocalTime().ToString("MMM dd, yyyy HH:mm:ss")</span>
+                        </div>
+                        <hr />
+                        <div class="d-flex justify-content-between">
+                            <span>Status:</span>
+                            <span class="badge @(device.IsOnline ? "bg-success" : "bg-danger")">
+                                @(device.IsOnline ? "CONNECTED" : "DISCONNECTED")
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card shadow-sm border-0 history-card">
+                    <div class="card-header bg-dark text-white py-3">
+                        <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2"></i> ACTIVITY HISTORY</h5>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Source IP</th>
+                                    <th>CPU Load</th>
+                                    <th>Memory</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!logs.Any())
+                                {
+                                    <tr>
+                                        <td colspan="5" class="text-center py-5 text-muted">No historical logs found in database.</td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @foreach (var log in logs)
+                                    {
+                                        <tr>
+                                            <td class="small">@log.Timestamp.ToLocalTime().ToString("MM/dd HH:mm:ss")</td>
+                                            <td><code class="text-primary">@log.IPAddress</code></td>
+                                            <td style="width: 150px;">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="progress w-100 me-2" style="height: 6px;">
+                                                        <div class="progress-bar bg-primary" style="width: @(log.CpuUsage)%"></div>
+                                                    </div>
+                                                    <small>@log.CpuUsage.ToString("F0")%</small>
+                                                </div>
+                                            </td>
+                                            <td><small>@log.MemoryUsage.ToString("F1") GB</small></td>
+                                            <td><span class="badge bg-success-subtle text-success border border-success">BEACON</span></td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Hostname { get; set; } = string.Empty;
+    private Device? device;
+    private List<DeviceLog> logs = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = await DbFactory.CreateDbContextAsync();
+
+        // Fetch specific device details
+        device = await context.Devices
+            .FirstOrDefaultAsync(d => d.Hostname.ToLower() == Hostname.ToLower());
+
+        // Fetch logs associated with this device name
+        logs = await context.DeviceLogs
+            .Where(l => l.DeviceName.ToLower() == Hostname.ToLower())
+            .OrderByDescending(l => l.Timestamp)
+            .Take(50)
+            .ToListAsync();
+    }
+}

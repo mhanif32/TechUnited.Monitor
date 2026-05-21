@@ -1,0 +1,148 @@
+﻿@page "/assistant"
+@using Microsoft.Extensions.AI
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Admin")]
+@inject IChatClient AIClient
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<PageTitle>AI Assistant - TechUnited</PageTitle>
+
+<div class="container-fluid mt-3">
+    <div class="card shadow-lg border-0">
+        <div class="card-header d-flex justify-content-between align-items-center py-3" style="background-color: var(--usa-blue);">
+            <h3 class="mb-0 text-white fw-bold">
+                <i class="bi bi-robot me-2"></i>TECHUNITED AI COMMAND
+            </h3>
+            <div class="d-flex align-items-center">
+                <span class="badge bg-danger me-3 shadow-sm">RTX 4080 ACCELERATED</span>
+                <select @bind="selectedModel" class="form-select form-select-sm w-auto border-0 shadow-sm">
+                    <option value="qwen2.5-coder:14b">Qwen (Scripts)</option>
+                    <option value="llama3.2:latest">Llama 3.2</option>
+                    <option value="imanah:latest">Imanah</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="chatWindow" class="card-body bg-light overflow-auto p-4" style="height: 65vh; background-image: url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2240%22 viewBox=%220 0 40 40%22><path d=%22M0 0h40v40H0z%22 fill=%22none%22/><circle cx=%2220%22 cy=%2220%22 r=%221%22 fill=%22%23002868%22 fill-opacity=%220.05%22/></svg>');">
+            @foreach (var msg in chatHistory.Where(m => m.Role != ChatRole.System))
+            {
+                <div class="mb-4 d-flex @(msg.Role == ChatRole.User ? "justify-content-end" : "justify-content-start")">
+                    <div class="shadow-sm p-3 rounded-4 @(msg.Role == ChatRole.User ? "bg-primary text-white" : "bg-white text-dark border-start border-4 border-danger")"
+                         style="max-width: 85%; line-height: 1.6;">
+                        <div class="fw-bold small mb-1 @(msg.Role == ChatRole.User ? "text-white-50" : "text-primary")">
+                            <i class="bi @(msg.Role == ChatRole.User ? "bi-person-circle" : "bi-shield-shaded") me-1"></i>
+                            @(msg.Role == ChatRole.User ? "ADMINISTRATOR" : "TECHUNITED CORE AI")
+                        </div>
+                        <div style="white-space: pre-wrap;">@msg.Text</div>
+                    </div>
+                </div>
+            }
+
+            @if (isTyping)
+            {
+                <div class="d-flex justify-content-start mb-4">
+                    <div class="bg-white shadow-sm p-3 rounded-4 border-start border-4 border-info">
+                        <div class="spinner-grow spinner-grow-sm text-primary" role="status"></div>
+                        <span class="ms-2 text-muted italic">Processing on RTX 4080...</span>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="card-footer bg-white p-3 border-top-0">
+            <div class="input-group shadow-sm">
+                <input @bind="userInput"
+                       @bind:event="oninput"
+                       @onkeyup="HandleKeyUp"
+                       class="form-control border-0 p-3"
+                       placeholder="Ask about network logs or AD scripts..."
+                       disabled="@isTyping" />
+                <button class="btn btn-primary px-4" @onclick="SendMessage" disabled="@isTyping">
+                    @if (isTyping)
+                    {
+                        <span class="spinner-border spinner-border-sm"></span>
+                    }
+                    else
+                    {
+
+                        <i class="bi bi-send-fill"></i>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .bg-primary {
+        background-color: var(--usa-blue) !important;
+    }
+
+    .text-primary {
+        color: var(--usa-blue) !important;
+    }
+
+    .border-danger {
+        border-color: var(--usa-red) !important;
+    }
+
+    #chatWindow::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    #chatWindow::-webkit-scrollbar-thumb {
+        background: #cbd5e0;
+        border-radius: 10px;
+    }
+</style>
+
+@code {
+    private string userInput = "";
+    private string selectedModel = "qwen2.5-coder:14b";
+    private bool isTyping = false;
+    private List<ChatMessage> chatHistory = new()
+    {
+        new ChatMessage(ChatRole.System, "You are a highly skilled IT Systems Administrator for TechUnited.")
+    };
+
+    private async Task SendMessage()
+    {
+        if (string.IsNullOrWhiteSpace(userInput) || isTyping) return;
+
+        isTyping = true;
+        var userText = userInput;
+        chatHistory.Add(new ChatMessage(ChatRole.User, userText));
+        userInput = "";
+
+        StateHasChanged();
+        await ScrollToBottom();
+
+        try
+        {
+            var response = await AIClient.CompleteAsync(chatHistory, new ChatOptions { ModelId = selectedModel });
+            chatHistory.Add(new ChatMessage(ChatRole.Assistant, response.Message.Text));
+        }
+        catch (Exception ex)
+        {
+            chatHistory.Add(new ChatMessage(ChatRole.Assistant, $"🚨 ERROR: {ex.Message}"));
+        }
+        finally
+        {
+            isTyping = false;
+            StateHasChanged();
+            await ScrollToBottom();
+        }
+    }
+
+    private async Task HandleKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SendMessage();
+    }
+
+    private async Task ScrollToBottom()
+    {
+        await Task.Delay(50);
+        await JS.InvokeVoidAsync("eval", "document.getElementById('chatWindow').scrollTop = document.getElementById('chatWindow').scrollHeight");
+    }
+}

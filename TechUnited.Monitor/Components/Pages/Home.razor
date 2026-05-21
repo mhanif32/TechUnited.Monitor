@@ -1,0 +1,25 @@
+﻿@page "/"
+
+<PageTitle>TechUnited Monitor - Home</PageTitle>
+
+<div class="container mt-5">
+    <div class="jumbotron shadow p-5 mb-4 bg-light rounded-3">
+        <h1 class="display-4">TechUnited Network Monitor</h1>
+        <p class="lead">Enterprise Monitoring Solution for <strong>corp.TechUnited.net</strong></p>
+        <hr class="my-4">
+        <p>Utilizing SQL Server 2026 and RTX 4080-accelerated AI for predictive diagnostics.</p>
+
+        <AuthorizeView>
+            <Authorized>
+                <div class="alert alert-info">
+                    Hello, <strong>@context.User.Identity?.Name</strong>! You are currently logged in.
+                </div>
+            </Authorized>
+            <NotAuthorized>
+                <div class="alert alert-warning">
+                    Please <a href="Account/Login">Login</a> with your admin account to access the Dashboard.
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+</div>

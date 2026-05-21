@@ -1,0 +1,18 @@
+[
+  {
+    "ContainingType": "TechUnited.Monitor.Controllers.BeaconController",
+    "Method": "ReceiveBeacon",
+    "RelativePath": "api/Beacon",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "TechUnited.Monitor.Controllers.BeaconRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  }
+]
